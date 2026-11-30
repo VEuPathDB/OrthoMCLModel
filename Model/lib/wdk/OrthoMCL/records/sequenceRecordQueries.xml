@@ -115,10 +115,47 @@ JOIN apidbTuning.SequenceAttributes sa ON sa.aa_sequence_id = aas.aa_sequence_id
             <column name="gene_source_url"/>
             <sql>
                 <![CDATA[
+-- sa.source_url is built in SequenceAttributes_p.psql from
+-- apidb.orthomclresource.resource_name/resource_url, but resource_name is
+-- not reliably the VEuPathDB site name (it's literally the fallback string
+-- "See URL" for essentially every native organism -- set by
+-- UpdateSpeciesResourcesEc.pm's cleanUpData() -- so the hardcoded
+-- resource_name IN (...) match in SequenceAttributes_p.psql never hits, and
+-- that code path also drops the "/" between the truncated resource_url and
+-- "record/gene/" even when it does match). uniprot is unaffected -- its
+-- resource_name genuinely is 'uniprot' and resource_url is a real
+-- EXTERNAL_ID_HERE template -- so only the non-uniprot branch needs to be
+-- rebuilt here, using the same project_name/domain map already proven
+-- correct for dataset links in helperRecordQueries.xml's project_domains
+-- CTE (itself ported from UpdateSpeciesResourcesEc.pm's getVeupathUrl()).
+WITH project_domains(project_name, domain) AS (
+  VALUES
+    ('MicrosporidiaDB', 'microsporidiadb.org/micro'),
+    ('ToxoDB',          'toxodb.org/toxo'),
+    ('AmoebaDB',        'amoebadb.org/amoeba'),
+    ('CryptoDB',        'cryptodb.org/cryptodb'),
+    ('FungiDB',         'fungidb.org/fungidb'),
+    ('GiardiaDB',       'giardiadb.org/giardiadb'),
+    ('PiroplasmaDB',    'piroplasmadb.org/piro'),
+    ('PlasmoDB',        'plasmodb.org/plasmo'),
+    ('TrichDB',         'trichdb.org/trichdb'),
+    ('TriTrypDB',       'tritrypdb.org/tritrypdb'),
+    ('HostDB',          'hostdb.org/hostdb'),
+    ('SchistoDB',       'schistodb.net/schisto'),
+    ('HelminthDB',      'helminthdb.org/helminthdb'),
+    ('VectorBase',      'vectorbase.org/vectorbase')
+)
 SELECT sa.full_id,
        sa.source_id AS gene_source_id,
-       sa.source_url AS gene_source_url
+       CASE
+         WHEN lower(ores.resource_name) = 'uniprot' THEN sa.source_url
+         WHEN pd.domain IS NOT NULL THEN 'https://' || pd.domain || '/app/record/gene/' || sa.source_id
+         ELSE sa.source_url
+       END AS gene_source_url
 FROM apidbtuning.sequenceattributes sa
+JOIN apidb.organism o ON o.taxon_id = sa.taxon_id
+LEFT JOIN apidb.orthomclresource ores ON ores.orthomcl_taxon_id = sa.taxon_id
+LEFT JOIN project_domains pd ON pd.project_name = o.project_name
                 ]]>
             </sql>
         </sqlQuery>
