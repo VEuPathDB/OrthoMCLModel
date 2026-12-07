@@ -113,8 +113,13 @@ public class MotifPlugin extends AbstractPlugin {
     Pattern searchPattern = translateExpression(expression);
 
     // open the database and get a resultSet
+    // Join on aa_sequence_id, the GUS-standard surrogate key -- not source_id,
+    // which only equals sa.full_id for uniprot organisms. For every native
+    // VEuPathDB organism, full_id is prefixed ("orthomcl_abbrev|gene_source_id"),
+    // so aas.source_id = sa.full_id never matched and silently returned zero
+    // rows for any native organism (e.g. the default, pfal).
     String sql = "SELECT aas.source_id AS source_id, aas.sequence FROM dots.aasequence aas, apidbtuning.sequenceattributes sa "
-        + " WHERE aas.taxon_id in (select distinct(aas.taxon_id) from apidb.organism og, dots.aasequence aas where aas.taxon_id = og.taxon_id) AND aas.source_id = sa.full_id "
+        + " WHERE aas.taxon_id in (select distinct(aas.taxon_id) from apidb.organism og, dots.aasequence aas where aas.taxon_id = og.taxon_id) AND aas.aa_sequence_id = sa.aa_sequence_id "
         + " AND sa.taxon_abbreviation IN (" + organisms + ")";
     ResultSet resultSet = null;
     try {
