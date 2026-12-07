@@ -18,7 +18,7 @@
        
         <stringParam name="querySequenceList" prompt="Query Sequence List" number="false">
             <help>List of Query Sequences</help>
-            <suggest default="Pf7G8_020017900-t41_1-p1" />
+            <suggest default="pfag|Pf7G8_020017900" />
         </stringParam>
 
          <flatVocabParam name="taxon_type_ahead"
