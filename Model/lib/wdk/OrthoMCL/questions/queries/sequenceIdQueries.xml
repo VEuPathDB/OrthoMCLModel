@@ -391,6 +391,15 @@ query_proteins AS (
     SELECT sa.aa_sequence_id, sa.full_id AS source_id
     FROM input_ids i
     JOIN ApidbTuning.SequenceAttributes sa ON lower(sa.source_id) = lower(i.input_id)
+
+    UNION
+
+    -- ortho7-formatted ids (abbrev|gene_id), e.g. herc|A0H76_1000
+    SELECT sa.aa_sequence_id, sa.full_id AS source_id
+    FROM input_ids i
+    JOIN ApidbTuning.SequenceAttributes sa
+      ON lower(sa.source_id) = lower(regexp_replace(i.input_id, '^[^|]*\|', ''))
+    WHERE i.input_id LIKE '%|%'
 ),
 
 q AS (
