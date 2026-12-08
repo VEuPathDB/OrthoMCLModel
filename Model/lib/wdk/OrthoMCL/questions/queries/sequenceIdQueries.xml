@@ -380,7 +380,7 @@ WITH input_ids AS (
 
 query_proteins AS (
     -- Match by full_id directly
-    SELECT sa.aa_sequence_id, sa.full_id AS source_id
+    SELECT sa.aa_sequence_id, sa.full_id
     FROM ApidbTuning.SequenceAttributes sa
     JOIN input_ids i ON lower(sa.full_id) = lower(i.input_id)
 
@@ -388,14 +388,14 @@ query_proteins AS (
 
     -- Match by gene_id directly -- SequenceAttributes.source_id IS the gene
     -- id now, no need to bridge through transcriptattributes any more.
-    SELECT sa.aa_sequence_id, sa.full_id AS source_id
+    SELECT sa.aa_sequence_id, sa.full_id
     FROM input_ids i
     JOIN ApidbTuning.SequenceAttributes sa ON lower(sa.source_id) = lower(i.input_id)
 
     UNION
 
     -- ortho7-formatted ids (abbrev|gene_id), e.g. herc|A0H76_1000
-    SELECT sa.aa_sequence_id, sa.full_id AS source_id
+    SELECT sa.aa_sequence_id, sa.full_id
     FROM input_ids i
     JOIN ApidbTuning.SequenceAttributes sa
       ON lower(sa.source_id) = lower(regexp_replace(i.input_id, '^[^|]*\|', ''))
@@ -405,7 +405,7 @@ query_proteins AS (
 q AS (
     -- Map each query protein to its ortholog group
     SELECT
-        qp.source_id AS full_id,
+        qp.full_id,
         ogas.group_id
     FROM query_proteins qp
     LEFT JOIN apidb.orthologgroupaasequence ogas
