@@ -30,9 +30,22 @@
             <column name="full_id"/>
             <sql>
               <![CDATA[
+                -- apidbtuning.SequenceAttributes.source_id is always the bare
+                -- (unprefixed) gene/accession id, and full_id is always
+                -- abbrev|source_id, for every organism (see the full_id/
+                -- source_id CASE expressions in orthomclTuningManager.xml).
+                -- So stripping any abbrev prefix off the user's input and
+                -- matching the remainder against source_id alone covers:
+                --   - an exact current full_id (abbrev|gene_id)
+                --   - a bare gene_id/accession with no prefix at all
+                --   - an old ortho7-formatted id (abbrev|gene_id) using a
+                --     different, legacy abbreviation scheme, e.g. herc|A0H76_1000
+                -- in one branch, since regexp_replace is a no-op when there's
+                -- no '|' in the input.
                 SELECT sa.full_id
                 FROM apidbtuning.SequenceAttributes sa
-                JOIN ($$source_ids$$) ds ON lower(sa.full_id) = lower(ds.full_id)
+                JOIN ($$source_ids$$) ds
+                  ON lower(sa.source_id) = lower(regexp_replace(ds.full_id, '^[^|]*\|', ''))
 
                 UNION
 
@@ -45,23 +58,6 @@
                 JOIN ($$source_ids$$) ds ON lower(ref.primary_identifier) = lower(ds.full_id)
                    OR lower(ref.secondary_identifier) = lower(ds.full_id)
                 WHERE db.name like '%_RSRC'
-
-                UNION
-
-                -- SequenceAttributes.source_id is now the gene id directly --
-                -- no need to bridge through transcriptattributes any more.
-                SELECT sa.full_id
-                FROM apidbtuning.SequenceAttributes sa
-                JOIN ($$source_ids$$) ds ON lower(sa.source_id) = lower(ds.full_id)
-
-                UNION
-
-                -- ortho7-formatted ids (abbrev|gene_id), e.g. herc|A0H76_1000
-                SELECT sa.full_id
-                FROM apidbtuning.SequenceAttributes sa
-                JOIN ($$source_ids$$) ds
-                  ON lower(sa.source_id) = lower(regexp_replace(ds.full_id, '^[^|]*\|', ''))
-                WHERE ds.full_id LIKE '%|%'
               ]]>
             </sql>
         </sqlQuery>
@@ -379,27 +375,17 @@ WITH input_ids AS (
 ),
 
 query_proteins AS (
-    -- Match by full_id directly
-    SELECT sa.aa_sequence_id, sa.full_id
-    FROM ApidbTuning.SequenceAttributes sa
-    JOIN input_ids i ON lower(sa.full_id) = lower(i.input_id)
-
-    UNION
-
-    -- Match by gene_id directly -- SequenceAttributes.source_id IS the gene
-    -- id now, no need to bridge through transcriptattributes any more.
-    SELECT sa.aa_sequence_id, sa.full_id
-    FROM input_ids i
-    JOIN ApidbTuning.SequenceAttributes sa ON lower(sa.source_id) = lower(i.input_id)
-
-    UNION
-
-    -- ortho7-formatted ids (abbrev|gene_id), e.g. herc|A0H76_1000
+    -- apidbtuning.SequenceAttributes.source_id is always the bare
+    -- (unprefixed) gene/accession id, and full_id is always
+    -- abbrev|source_id, for every organism. Stripping any abbrev prefix
+    -- off the input and matching the remainder against source_id covers
+    -- an exact full_id, a bare gene_id, and an old ortho7-formatted id
+    -- (abbrev|gene_id using a legacy abbreviation scheme) in one branch --
+    -- regexp_replace is a no-op when there's no '|' in the input.
     SELECT sa.aa_sequence_id, sa.full_id
     FROM input_ids i
     JOIN ApidbTuning.SequenceAttributes sa
       ON lower(sa.source_id) = lower(regexp_replace(i.input_id, '^[^|]*\|', ''))
-    WHERE i.input_id LIKE '%|%'
 ),
 
 q AS (
