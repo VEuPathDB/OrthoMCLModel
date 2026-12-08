@@ -30,22 +30,23 @@
             <column name="full_id"/>
             <sql>
               <![CDATA[
-                -- apidbtuning.SequenceAttributes.source_id is always the bare
-                -- (unprefixed) gene/accession id, and full_id is always
-                -- abbrev|source_id, for every organism (see the full_id/
-                -- source_id CASE expressions in orthomclTuningManager.xml).
-                -- So stripping any abbrev prefix off the user's input and
-                -- matching the remainder against source_id alone covers:
+                -- apidbtuning.SequenceAttributes.full_id is always
+                -- abbrev|bare_id for every organism now (see the full_id
+                -- CASE expression in orthomclTuningManager.xml) -- that's
+                -- the guaranteed format to rely on, not source_id, which is
+                -- just whatever that same CASE logic happens to compute as
+                -- the bare remainder today. So strip any abbrev prefix off
+                -- BOTH sides and compare the bare remainders directly. That
+                -- one comparison covers:
                 --   - an exact current full_id (abbrev|gene_id)
                 --   - a bare gene_id/accession with no prefix at all
                 --   - an old ortho7-formatted id (abbrev|gene_id) using a
                 --     different, legacy abbreviation scheme, e.g. herc|A0H76_1000
-                -- in one branch, since regexp_replace is a no-op when there's
-                -- no '|' in the input.
+                -- since regexp_replace is a no-op when there's no '|' in the input.
                 SELECT sa.full_id
                 FROM apidbtuning.SequenceAttributes sa
                 JOIN ($$source_ids$$) ds
-                  ON lower(sa.source_id) = lower(regexp_replace(ds.full_id, '^[^|]*\|', ''))
+                  ON lower(regexp_replace(sa.full_id, '^[^|]*\|', '')) = lower(regexp_replace(ds.full_id, '^[^|]*\|', ''))
 
                 UNION
 
@@ -375,17 +376,17 @@ WITH input_ids AS (
 ),
 
 query_proteins AS (
-    -- apidbtuning.SequenceAttributes.source_id is always the bare
-    -- (unprefixed) gene/accession id, and full_id is always
-    -- abbrev|source_id, for every organism. Stripping any abbrev prefix
-    -- off the input and matching the remainder against source_id covers
-    -- an exact full_id, a bare gene_id, and an old ortho7-formatted id
-    -- (abbrev|gene_id using a legacy abbreviation scheme) in one branch --
-    -- regexp_replace is a no-op when there's no '|' in the input.
+    -- apidbtuning.SequenceAttributes.full_id is always abbrev|bare_id for
+    -- every organism now -- that's the guaranteed format to rely on, not
+    -- source_id. Strip any abbrev prefix off BOTH sides and compare the
+    -- bare remainders directly; that covers an exact full_id, a bare
+    -- gene_id, and an old ortho7-formatted id (abbrev|gene_id using a
+    -- legacy abbreviation scheme) in one branch -- regexp_replace is a
+    -- no-op when there's no '|' in the input.
     SELECT sa.aa_sequence_id, sa.full_id
     FROM input_ids i
     JOIN ApidbTuning.SequenceAttributes sa
-      ON lower(sa.source_id) = lower(regexp_replace(i.input_id, '^[^|]*\|', ''))
+      ON lower(regexp_replace(sa.full_id, '^[^|]*\|', '')) = lower(regexp_replace(i.input_id, '^[^|]*\|', ''))
 ),
 
 q AS (
