@@ -118,7 +118,13 @@ public class MotifPlugin extends AbstractPlugin {
     // VEuPathDB organism, full_id is prefixed ("orthomcl_abbrev|gene_source_id"),
     // so aas.source_id = sa.full_id never matched and silently returned zero
     // rows for any native organism (e.g. the default, pfal).
-    String sql = "SELECT aas.source_id AS source_id, aas.sequence FROM dots.aasequence aas, apidbtuning.sequenceattributes sa "
+    //
+    // Also select sa.full_id itself, not aas.source_id: the "full_id" WDK
+    // output column must be apidbtuning.SequenceAttributes.full_id (the
+    // abbrev|gene_id form), not the raw, unprefixed dots.AaSequence.source_id --
+    // otherwise motif search hits for native organisms carried an id that
+    // didn't match the record's real full_id and couldn't resolve/link.
+    String sql = "SELECT sa.full_id AS source_id, aas.sequence FROM dots.aasequence aas, apidbtuning.sequenceattributes sa "
         + " WHERE aas.taxon_id in (select distinct(aas.taxon_id) from apidb.organism og, dots.aasequence aas where aas.taxon_id = og.taxon_id) AND aas.aa_sequence_id = sa.aa_sequence_id "
         + " AND sa.taxon_abbreviation IN (" + organisms + ")";
     ResultSet resultSet = null;
