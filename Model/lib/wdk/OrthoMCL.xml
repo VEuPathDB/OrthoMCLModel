@@ -2,7 +2,7 @@
 <wdkModel>
 
 
-    <constant name="releaseDate" includeProjects="OrthoMCL">20 August 2026 12:09</constant>
+    <constant name="releaseDate" includeProjects="OrthoMCL">15 December 2026 00:00</constant>
     <constant name="releaseVersion" includeProjects="OrthoMCL">9.0</constant>
     <constant name="buildNumber" includeProjects="OrthoMCL">9.0</constant>
 
