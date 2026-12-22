@@ -223,6 +223,7 @@ project_domains AS (
       ('TriTrypDB',       'tritrypdb.org/tritrypdb'),
       ('HostDB',          'hostdb.org/hostdb'),
       ('SchistoDB',       'schistodb.net/schisto'),
+      ('HelminthDB',      'helminthdb.org/helminthdb'),
       ('VectorBase',      'vectorbase.org/vectorbase')
   ) AS t(project_name, domain)
 )
